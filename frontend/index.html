@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Multimodal Manual Assistant</title>
+
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #eef1f5;
+      margin: 0;
+      padding: 30px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 25px;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+      margin-bottom: 20px;
+    }
+
+    input {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      margin-bottom: 10px;
+    }
+
+    button {
+      padding: 12px 25px;
+      font-size: 16px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1e4fd8;
+    }
+
+    /* ===== RESULT LAYOUT ===== */
+    .result-layout {
+      display: flex;
+      gap: 20px;
+      min-height: 500px;
+    }
+
+    .answer-panel {
+      flex: 2;
+      overflow-y: auto;
+      padding-right: 10px;
+      border-right: 1px solid #e5e7eb;
+    }
+
+    .image-panel {
+      flex: 1;
+      overflow-y: auto;
+      padding-left: 10px;
+    }
+
+    .answer-text {
+      white-space: pre-wrap;
+      font-size: 15px;
+      line-height: 1.6;
+      color: #111827;
+    }
+
+    .images {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .images img {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      background: #fafafa;
+      cursor: pointer;
+    }
+
+    .loading {
+      color: #6b7280;
+      font-style: italic;
+    }
+
+    /* ===== RESPONSIVE (MOBILE) ===== */
+    @media (max-width: 900px) {
+      .result-layout {
+        flex-direction: column;
+      }
+
+      .answer-panel {
+        border-right: none;
+        border-bottom: 1px solid #e5e7eb;
+        padding-bottom: 15px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <h1>📘 Multimodal Manual Assistant</h1>
+
+    <!-- QUESTION INPUT -->
+    <div class="card">
+      <input id="question" placeholder="Ask something from the manual…" />
+      <button onclick="ask()">Ask</button>
+    </div>
+
+    <!-- RESULT -->
+    <div class="card result-layout">
+
+      <!-- ANSWER -->
+      <div class="answer-panel">
+        <h3>Answer</h3>
+        <div id="answer" class="answer-text loading">
+          Waiting for your question…
+        </div>
+      </div>
+
+      <!-- IMAGES -->
+      <div class="image-panel">
+        <h3>Related Images</h3>
+        <div class="images" id="images"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    async function ask() {
+      const q = document.getElementById("question").value;
+      if (!q) return;
+
+      document.getElementById("answer").innerText = "Loading answer…";
+      document.getElementById("answer").classList.add("loading");
+      document.getElementById("images").innerHTML = "";
+
+      const res = await fetch("http://127.0.0.1:8000/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q })
+      });
+
+      const data = await res.json();
+
+      document.getElementById("answer").innerText =
+        data.answer || "No answer found.";
+      document.getElementById("answer").classList.remove("loading");
+
+      if (data.images && data.images.length > 0) {
+        data.images.forEach(imgName => {
+          const img = document.createElement("img");
+          img.src = "http://127.0.0.1:8000/images/" + imgName;
+          document.getElementById("images").appendChild(img);
+        });
+      }
+    }
+  </script>
+
+</body>
+</html>
