@@ -150,7 +150,7 @@ Please provide a comprehensive answer based on the context above.
         error_detail = ""
         try:
             error_detail = response.json().get("error", {}).get("message", "")
-        except:
+        except Exception:
             pass
         
         raise RuntimeError(f"Groq API error: {e}. Details: {error_detail}")

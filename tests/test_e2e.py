@@ -11,7 +11,7 @@ from app.main import app  # noqa: E402
 
 
 async def asgi_request(method: str, path: str, body: dict | None = None) -> tuple[int, dict[str, str], bytes]:
-    """Minimal in-process ASGI client so E2E tests run with zero extra HTTP client deps."""
+    """Minimal in-process ASGI client that waits for response completion before signaling disconnect."""
     raw_body = json.dumps(body).encode("utf-8") if body is not None else b""
     headers = [(b"host", b"testserver")]
     if body is not None:
@@ -32,16 +32,18 @@ async def asgi_request(method: str, path: str, body: dict | None = None) -> tupl
         "server": ("testserver", 80),
     }
 
-    sent_once = False
+    sent_request = False
+    response_done = asyncio.Event()
     response_status = 500
     response_headers: dict[str, str] = {}
     response_chunks: list[bytes] = []
 
     async def receive():
-        nonlocal sent_once
-        if not sent_once:
-            sent_once = True
+        nonlocal sent_request
+        if not sent_request:
+            sent_request = True
             return {"type": "http.request", "body": raw_body, "more_body": False}
+        await response_done.wait()
         return {"type": "http.disconnect"}
 
     async def send(message):
@@ -51,8 +53,13 @@ async def asgi_request(method: str, path: str, body: dict | None = None) -> tupl
             response_headers = {k.decode("latin1").lower(): v.decode("latin1") for k, v in message.get("headers", [])}
         elif message["type"] == "http.response.body":
             response_chunks.append(message.get("body", b""))
+            if not message.get("more_body", False):
+                response_done.set()
 
-    await app(scope, receive, send)
+    try:
+        await app(scope, receive, send)
+    finally:
+        response_done.set()
     return response_status, response_headers, b"".join(response_chunks)
 
 

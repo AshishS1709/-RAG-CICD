@@ -186,7 +186,7 @@ def chunk_by_structure(page, page_no, image_data, pdf_name):
         if not text:
             continue
         
-        lines = [l.strip() for l in text.split("\n") if l.strip()]
+        lines = [line_text.strip() for line_text in text.split("\n") if line_text.strip()]
         
         for line in lines:
             # SECTION DETECTION (ALL CAPS, 5-50 chars)

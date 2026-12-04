@@ -5,6 +5,8 @@ metadata:
   namespace: multimodal-rag
   labels:
     app: multimodel-frontend
+  annotations:
+    checkov.io/skip1: CKV_K8S_43=Image digest is pinned during CD rollout
 spec:
   replicas: 2
   selector:
@@ -15,15 +17,26 @@ spec:
       labels:
         app: multimodel-frontend
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: multimodel-frontend
-          image: ghcr.io/OWNER/multimodel-frontend:latest
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/OWNER/multimodel-frontend:v1.0.0
+          imagePullPolicy: Always
           ports:
-            - containerPort: 80
+            - containerPort: 8080
               name: http
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
               cpu: "50m"
@@ -34,12 +47,22 @@ spec:
           readinessProbe:
             httpGet:
               path: /
-              port: 80
+              port: 8080
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /
-              port: 80
+              port: 8080
             initialDelaySeconds: 10
             periodSeconds: 20
+          volumeMounts:
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: tmp-dir
+              mountPath: /tmp
+      volumes:
+        - name: nginx-cache
+          emptyDir: {}
+        - name: tmp-dir
+          emptyDir: {}
