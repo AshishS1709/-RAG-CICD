@@ -71,11 +71,13 @@ def merge_overlapping_contexts(contexts: list) -> list:
     
     return merged
 
-def query_rag(question: str):
+def query_rag(question: str, pdf_filter: str | None = None, top_k: int = 10):
     """
     Query the RAG system with intelligent title/section matching    
     Args:
         question: User's question
+        pdf_filter: Optional PDF filename to restrict retrieval
+        top_k: Maximum context chunks to keep
     Returns:
         dict with context, images, and source_pdf
     """
@@ -86,7 +88,7 @@ def query_rag(question: str):
     store.load()
     # Generate query embedding
     q_vec = embed_query(question)
-    results = store.search(q_vec, k=40)  # Get more candidates for better filtering
+    results = store.search(q_vec, k=60 if pdf_filter else 40)  # Get more candidates for better filtering
     # prioritization based on title/section matching
     question_lower = question.lower()
     question_words = set(word for word in question_lower.split() if len(word) > 3)
@@ -96,6 +98,8 @@ def query_rag(question: str):
 
     for r in results:
         if r.get("type") != "text":
+            continue
+        if pdf_filter and r.get("pdf_name") != pdf_filter:
             continue
         
         title = (r.get("title") or "").lower()
@@ -150,12 +154,12 @@ def query_rag(question: str):
             source_pdf = r.get("pdf_name")
             break
     
-    # Build context from top 10 prioritized results
+    # Build context from top prioritized results
     context = []
     all_images = set()
     page_images = {}
 
-    for r in prioritized_results[:10]:  #  Now uses smart-prioritized results
+    for r in prioritized_results[:max(1, min(top_k, 15))]:  # Now uses smart-prioritized results
         cleaned = _clean_text(r.get("text", ""))
         if not cleaned:
             continue
@@ -205,7 +209,7 @@ def query_rag(question: str):
         relevant_images = get_relevant_images(
             question=question,
             image_paths=priority_images,
-            top_k=min(2, len(priority_images))
+            top_k=min(4, len(priority_images))
         )
     else:
         relevant_images = []

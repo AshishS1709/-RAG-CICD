@@ -21,9 +21,15 @@ def extract_pdf(pdf_path):
     all_chunks = []
     pdf_name = os.path.basename(pdf_path)
 
-    print(f"\n📄 Processing: {pdf_name}")
+    print(f"\n[PDF] Processing: {pdf_name}")
 
     for page_no, page in enumerate(doc): # type: ignore
+        
+        # Skip page 0 (usually table of contents)
+        if page_no == 0:
+            print(f"   [SKIP] Skipping page 0 (TOC)")
+            continue
+        
         # Extract images with positions
         image_data = extract_images_with_position(page, doc)
 
@@ -35,11 +41,15 @@ def extract_pdf(pdf_path):
             pdf_name=pdf_name
         )
 
-        # Safety filter
+        # Enhanced safety filter with TOC detection
         for c in structured_chunks:
             if not isinstance(c, dict):
                 continue
             if not c.get("text"):
+                continue
+            
+            # Filter out TOC entries
+            if is_toc_entry(c):
                 continue
 
             # Force serialization safety
@@ -50,16 +60,66 @@ def extract_pdf(pdf_path):
 
             all_chunks.append(c)
 
-    # ✅ Save to temp file first (atomic write)
+    # Save to temp file first (atomic write)
     with open(TMP, "w", encoding="utf8") as f:
         json.dump(all_chunks, f, indent=2, ensure_ascii=False)
         f.flush()
         os.fsync(f.fileno())
-    # ✅ Move temp to final location
+    
+    # Move temp to final location
     os.replace(TMP, CHUNK_PATH)
 
-    print(f"✓ Extracted {len(all_chunks)} chunks from {pdf_name}")
+    print(f"[OK] Extracted {len(all_chunks)} chunks from {pdf_name}")
     return all_chunks
+
+
+def is_toc_entry(chunk: dict) -> bool:
+    """
+    Detect if a chunk is a table of contents entry
+    
+    Returns True if chunk appears to be TOC
+    """
+    # Handle None values safely
+    text = chunk.get("text") or ""
+    title = chunk.get("title") or ""
+    
+    # Check 1: Excessive dots (TOC formatting)
+    dot_count = text.count('.')
+    text_len = len(text)
+    
+    if text_len > 0:
+        dot_ratio = dot_count / text_len
+        if dot_ratio > 0.3:  # More than 30% dots
+            return True
+    
+    # Check 2: Title has many dots with page numbers
+    if title.count('.') > 5:
+        return True
+    
+    # Check 3: Very short text with lots of numbers (page references)
+    if text_len < 100:
+        number_chars = sum(c.isdigit() for c in text)
+        if number_chars > text_len * 0.3:  # More than 30% numbers
+            return True
+    
+    # Check 4: Text is mostly dashes and page numbers
+    if text.count('-') > 10 and text.count('.') > 5:
+        return True
+    
+    # Check 5: Contains common TOC patterns
+    toc_patterns = [
+        "................",  # Long dots
+        "........................",
+        "chapter ",
+        "section ",
+        "page ",
+    ]
+    text_lower = text.lower()
+    for pattern in toc_patterns:
+        if pattern in text_lower and len(text) < 200:
+            return True
+    
+    return False
 
 def extract_images_with_position(page, doc):
     """Extract images and track their Y-position on the page"""
@@ -101,7 +161,9 @@ def extract_images_with_position(page, doc):
             
         except Exception:
             continue
+    
     return image_data
+
 
 def chunk_by_structure(page, page_no, image_data, pdf_name):
     """
@@ -123,7 +185,9 @@ def chunk_by_structure(page, page_no, image_data, pdf_name):
         text = text.strip()
         if not text:
             continue
+        
         lines = [l.strip() for l in text.split("\n") if l.strip()]
+        
         for line in lines:
             # SECTION DETECTION (ALL CAPS, 5-50 chars)
             if line.isupper() and 5 < len(line) < 50:
@@ -178,6 +242,7 @@ def chunk_by_structure(page, page_no, image_data, pdf_name):
                         image_data=image_data,
                         threshold=150
                     )
+                    
                     chunk = build_chunk(
                         section, subsection, title, page_no, buffer, nearby_images, pdf_name
                     )
@@ -210,6 +275,7 @@ def chunk_by_structure(page, page_no, image_data, pdf_name):
                     image_data=image_data,
                     threshold=150
                 )
+                
                 chunk = build_chunk(
                     section, subsection, title, page_no, buffer, nearby_images, pdf_name
                 )
@@ -227,7 +293,8 @@ def chunk_by_structure(page, page_no, image_data, pdf_name):
             text_y_end=buffer[-1]["y1"],
             image_data=image_data,
             threshold=150
-        )        
+        )
+        
         chunk = build_chunk(
             section, subsection, title, page_no, buffer, nearby_images, pdf_name
         )
@@ -235,6 +302,7 @@ def chunk_by_structure(page, page_no, image_data, pdf_name):
             chunks.append(chunk)
 
     return chunks
+
 
 def extract_overlap(buffer, overlap_size):
     """
@@ -263,15 +331,17 @@ def extract_overlap(buffer, overlap_size):
     
     return overlap
 
+
 def find_nearby_images(text_y_start, text_y_end, image_data, threshold=150):
     """
     Find images within threshold pixels of text
     """
     nearby = []
+    
     for img in image_data:
         img_y = img["y_position"]
         img_height = img["height"]
-        img_y_end = img_y + img_height        
+        img_y_end = img_y + img_height
         
         vertical_distance = min(
             abs(img_y - text_y_start),
@@ -279,10 +349,12 @@ def find_nearby_images(text_y_start, text_y_end, image_data, threshold=150):
             abs(img_y_end - text_y_start),
             abs(img_y_end - text_y_end)
         )
+        
         if vertical_distance < threshold:
-            nearby.append(img["id"])    
+            nearby.append(img["id"])
     
     return nearby[:3]
+
 
 def build_chunk(section, subsection, title, page_no, buffer, image_ids, pdf_name):
     """Build a chunk with metadata"""

@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: multimodel-frontend
+  namespace: multimodal-rag
+  labels:
+    app: multimodel-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: multimodel-frontend
+  template:
+    metadata:
+      labels:
+        app: multimodel-frontend
+    spec:
+      containers:
+        - name: multimodel-frontend
+          image: ghcr.io/OWNER/multimodel-frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+              name: http
+          securityContext:
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 20

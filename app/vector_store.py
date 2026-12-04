@@ -43,7 +43,7 @@ class VectorStore:
         # Initialize index if first time
         if self.index is None:
             self.index = faiss.IndexFlatL2(self.dim)
-            print(f"✓ Created new FAISS index with dimension {self.dim}")
+            print(f"[OK] Created new FAISS index with dimension {self.dim}")
 
         # Validate metadata
         for i, meta in enumerate(metas):
@@ -55,7 +55,7 @@ class VectorStore:
         self.index.add(vectors) # type: ignore
         self.metadata.extend(metas)
         
-        print(f"✓ Added {len(vectors)} vectors to index")
+        print(f"[OK] Added {len(vectors)} vectors to index")
 
     def save(self):
         """Save index and metadata to disk"""

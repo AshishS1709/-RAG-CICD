@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: multimodel-frontend
+  namespace: multimodal-rag
+  labels:
+    app: multimodel-frontend
+spec:
+  type: ClusterIP
+  selector:
+    app: multimodel-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP

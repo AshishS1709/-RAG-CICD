@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: Multimodal RAG Dashboards
+    orgId: 1
+    folder: Multimodal RAG
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

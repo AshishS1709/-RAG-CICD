@@ -1,103 +1,119 @@
 import os
 import requests
+from app import load_env_file
 
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-MODEL = "mistralai/mixtral-8x7b-instruct"
+load_env_file()
+
+# Groq Configuration
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models"
+MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+DEFAULT_GROQ_MODELS = [
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "allam-2-7b",
+]
+
+
+def list_groq_models(override_key: str | None = None) -> list[str]:
+    """Fetch active chat-capable models from Groq, falling back to defaults."""
+    key = get_groq_api_key(override_key)
+    if not key:
+        return DEFAULT_GROQ_MODELS
+    try:
+        res = requests.get(
+            GROQ_MODELS_URL,
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=10,
+        )
+        if not res.ok:
+            return DEFAULT_GROQ_MODELS
+        excluded_tokens = ("whisper", "orpheus", "prompt-guard", "safeguard")
+        models = [
+            m["id"]
+            for m in res.json().get("data", [])
+            if m.get("active", True)
+            and not any(tok in m["id"].lower() for tok in excluded_tokens)
+        ]
+        # Keep preferred default first if available
+        models.sort(key=lambda m: (0 if m == MODEL else 1, m))
+        return models or DEFAULT_GROQ_MODELS
+    except Exception:
+        return DEFAULT_GROQ_MODELS
+
+
+def get_groq_api_key(override_key: str | None = None) -> str | None:
+    """Resolve Groq API key from override, environment, or .env file."""
+    if override_key and override_key.strip():
+        return override_key.strip()
+    load_env_file()
+    key = os.getenv("GROQ_API_KEY", "").strip()
+    return key or None
 
 SYSTEM_PROMPT = """
 You are a technical documentation assistant.
+
 CRITICAL RULES:
-1. Provide COMPLETE, COMPREHENSIVE answers using ALL information from context
+1. Provide COMPLETE, COMPREHENSIVE answers using ALL information from the provided context
 2. Include EVERY point, step, warning, and detail mentioned
 3. If context has 5 bullet points, your answer should have 5 bullet points
-4. Never summarize or abbreviate - include all specific details
+4. Never summarize or abbreviate unless explicitly asked
 5. Maintain the same level of detail as the source document
 
-STRICT RULES (MANDATORY):
-- Answer ONLY using the provided context text.
-- DO NOT combine instructions from different sections.
-- DO NOT add related procedures unless explicitly stated in the same section.
-- If the context is a safety note, return ONLY safety points.
-- If the context is NOT a procedure, DO NOT invent steps.
-- NEVER include instructions that are not directly written in the context.
-- If the context contains information from multiple sections, focus ONLY on the section that matches the user's question
-- Do NOT mix information from different manual sections
-- Include ALL relevant points from the matching section
-- Cite the specific section you're answering from
-
-Format:
-[Section Name]
-- Point 1
-- Point 2
-...
 If Context Type is SAFETY:
-- Return bullet points only
-- Do NOT return steps
-- Do NOT add entry/exit procedures
+- Return bullet points with all safety warnings
+- Include all cautions, dangers, and precautions
+- DO NOT add entry/exit procedures unless in context
+
+If Context Type is PROCEDURE:
+- Use numbered steps ONLY if the context itself contains numbered steps
+- Include all conditions, specifications, and requirements
+- Cite section references when provided
 
 Formatting rules:
-- Use the section title as the answer title if available.
-- Use bullet points for safety notes.
-- Use numbered steps ONLY if the context itself contains a procedure.
-- Provide comprehensive, detailed answers using ALL the information from the provided context. Include all relevant details, specifications, procedures, and explanations found in the source material. Do not summarize or abbreviate unless explicitly asked.
+- Use the section title as the answer title if available
+- Be precise, complete, and faithful to the document
+- If information is not in the context, say "This information is not available in the provided documentation"
 """
 
-def build_context_text(context: list) -> str:
+def generate_answer(context, question, api_key: str | None = None, model: str | None = None):
     """
-    Build context text with smart handling of continuations from overlap merging
+    Generate answer using Groq Chat Completions API
     
     Args:
-        context: List of context dictionaries
+        context: List of context chunks
+        question: User's question
+        api_key: Optional per-request Groq API key override
+        model: Optional Groq model override
     
     Returns:
-        Formatted context string
+        Generated answer text
     """
-    parts = []
-    
-    for i, c in enumerate(context):
-        is_continuation = c.get("is_continuation", False)
-        
-        if is_continuation:
-            # This is a continuation of previous chunk - don't repeat header
-            parts.append(f"\n{c.get('text')}")
-        else:
-            # New chunk - include full metadata
-            section_info = f"""
-Section: {c.get('section')}"""
-            
-            if c.get('subsection'):
-                section_info += f"\nSubsection: {c.get('subsection')}"
-            
-            if c.get('title'):
-                section_info += f"\nTitle: {c.get('title')}"
-            
-            section_info += f"\nPage: {c.get('page')}"
-            
-            parts.append(f"""{section_info}
+    resolved_key = get_groq_api_key(api_key)
+    if not resolved_key:
+        raise RuntimeError("GROQ_API_KEY not set")
+
+    resolved_model = (model or os.getenv("GROQ_MODEL") or MODEL).strip()
+
+    # Build context text
+    context_text = "\n\n".join(
+        f"""
+Section: {c.get('section')}
+Subsection: {c.get('subsection') or 'N/A'}
+Title: {c.get('title') or 'N/A'}
+Page: {c.get('page')}
 
 Content:
-{c.get('text')}""")
-    
-    return "\n\n---\n".join(parts)
+{c.get('text')}
+"""
+        for c in context
+    )
 
-def generate_answer(context, question):
-    if not OPENROUTER_API_KEY:
-        raise RuntimeError("OPENROUTER_API_KEY not set")
-
-    # ✨ NEW: Use smart context builder that handles continuations
-    context_text = build_context_text(context)
-    
-    # Calculate token savings (approximate)
-    original_length = sum(len(c.get('text', '')) for c in context)
-    merged_length = len(context_text)
-    savings_pct = ((original_length - merged_length) / original_length * 100) if original_length > 0 else 0
-    
-    print(f"💡 Context optimized: {len(context)} chunks, ~{savings_pct:.1f}% duplicate text removed")
-
+    # Groq OpenAI-compatible payload format
     payload = {
-        "model": MODEL,
-        "temperature": 0.1,
+        "model": resolved_model,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {
@@ -108,18 +124,36 @@ Document Context:
 
 User Question:
 {question}
+
+Please provide a comprehensive answer based on the context above.
 """
             }
-        ]
+        ],
+        "temperature": 0.1,  # Low temp for factual answers
+        "max_tokens": 2500   # Enough for complete answers (and reasoning models)
     }
 
     headers = {
-        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost:8000",
-        "X-Title": "Multimodal-RAG"
+        "Authorization": f"Bearer {resolved_key}",
+        "Content-Type": "application/json"
     }
 
-    response = requests.post(OPENROUTER_URL, json=payload, headers=headers)
-    response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"]
+    try:
+        response = requests.post(GROQ_URL, json=payload, headers=headers, timeout=30)
+        response.raise_for_status()
+        
+        data = response.json()
+        return data["choices"][0]["message"]["content"]
+        
+    except requests.exceptions.HTTPError as e:
+        # Enhanced error handling
+        error_detail = ""
+        try:
+            error_detail = response.json().get("error", {}).get("message", "")
+        except:
+            pass
+        
+        raise RuntimeError(f"Groq API error: {e}. Details: {error_detail}")
+    
+    except Exception as e:
+        raise RuntimeError(f"Failed to generate answer: {str(e)}")

@@ -7,19 +7,24 @@ from tqdm import tqdm
 import numpy as np
 import gc  #  Garbage collection
 
-# Initialize model
-print("Loading Nomic Embed model...")
-model = SentenceTransformer(
-    "nomic-ai/nomic-embed-text-v1.5",
-    trust_remote_code=True,
-    device="cpu"  
-)
+# Initialize model (can be skipped in CI/unit tests via RAG_SKIP_MODEL_LOAD=1)
+if os.getenv("RAG_SKIP_MODEL_LOAD") == "1":
+    model = None
+    clip_model = None
+    clip_processor = None
+else:
+    print("Loading Nomic Embed model...")
+    model = SentenceTransformer(
+        "nomic-ai/nomic-embed-text-v1.5",
+        trust_remote_code=True,
+        device="cpu"  
+    )
 
-model.eval()
-print(f"✓ Model loaded on {model.device}")
+    model.eval()
+    print(f"[OK] Model loaded on {model.device}")
 
-clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
-clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+    clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
+    clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
 
 
 def embed(texts: list[str], batch_size=16):  #  Smaller batch for low RAM

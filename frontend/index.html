@@ -1,181 +1,1528 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <title>Multimodal Manual Assistant</title>
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multimodal RAG Studio</title>
   <style>
+    :root {
+      --bg: #0b0f17;
+      --bg-elevated: #111827;
+      --bg-card: #151e2e;
+      --bg-input: #0e1420;
+      --border: #243047;
+      --border-strong: #334463;
+      --text: #e5ecf6;
+      --text-muted: #93a4bf;
+      --text-soft: #647693;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --radius: 12px;
+      --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4f6fa;
+      --bg-elevated: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --success: #059669;
+      --success-soft: rgba(5, 150, 105, 0.1);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.1);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.1);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
     body {
-      font-family: "Segoe UI", Arial, sans-serif;
-      background: #eef1f5;
       margin: 0;
-      padding: 30px;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      overflow-x: hidden;
     }
 
-    .container {
-      max-width: 1200px;
-      margin: auto;
+    /* ===== SIDEBAR ===== */
+    .sidebar {
+      width: 300px;
+      flex-shrink: 0;
+      background: var(--bg-elevated);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+      overflow-y: auto;
+      z-index: 20;
+      transition: transform 0.2s ease;
     }
 
-    h1 {
-      text-align: center;
-      margin-bottom: 25px;
+    .sidebar-header {
+      padding: 20px 18px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
 
-    .card {
-      background: white;
-      padding: 20px;
-      border-radius: 10px;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
-      margin-bottom: 20px;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
-    input {
-      width: 100%;
-      padding: 14px;
-      font-size: 16px;
-      border-radius: 6px;
-      border: 1px solid #ccc;
-      margin-bottom: 10px;
-    }
-
-    button {
-      padding: 12px 25px;
-      font-size: 16px;
-      background: #2563eb;
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #3b82f6, #06b6d4);
+      display: grid;
+      place-items: center;
       color: white;
-      border: none;
+      font-weight: 700;
+      font-size: 16px;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-soft);
+    }
+
+    .sidebar-section {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-soft);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+    }
+
+    .stat-val {
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--text-soft);
+      margin-top: 2px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      margin-top: 10px;
+      width: 100%;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-soft);
+      flex-shrink: 0;
+    }
+    .dot.ok { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .dot.warn { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+    .dot.err { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+    .doc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .doc-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-align: left;
+      font-size: 12.5px;
+      transition: all 0.15s ease;
+      width: 100%;
+    }
+
+    .doc-item:hover {
+      background: var(--bg-input);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .doc-item.active {
+      background: var(--accent-soft);
+      color: var(--text);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .doc-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      padding: 2px 6px;
       border-radius: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+      flex-shrink: 0;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      font-size: 12.5px;
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      text-align: left;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-item:hover {
+      background: var(--bg-input);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .sidebar-actions {
+      margin-top: auto;
+      padding: 14px 18px;
+      display: flex;
+      gap: 8px;
+    }
+
+    /* ===== MAIN AREA ===== */
+    .main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
       cursor: pointer;
     }
 
-    button:hover {
-      background: #1e4fd8;
+    .scope-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
     }
 
-    /* ===== RESULT LAYOUT ===== */
-    .result-layout {
+    .topbar-right {
       display: flex;
-      gap: 20px;
-      min-height: 500px;
+      align-items: center;
+      gap: 8px;
     }
 
-    .answer-panel {
-      flex: 2;
-      overflow-y: auto;
-      padding-right: 10px;
-      border-right: 1px solid #e5e7eb;
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
     }
 
-    .image-panel {
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-card);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-sm {
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+
+    .content {
+      padding: 24px;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
       flex: 1;
-      overflow-y: auto;
-      padding-left: 10px;
     }
 
-    .answer-text {
-      white-space: pre-wrap;
+    /* ===== QUERY BOX ===== */
+    .query-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .query-row {
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+    }
+
+    textarea#question {
+      flex: 1;
+      resize: none;
+      min-height: 48px;
+      max-height: 150px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      font-family: var(--font-sans);
       font-size: 15px;
-      line-height: 1.6;
-      color: #111827;
+      line-height: 1.45;
+      outline: none;
+      transition: border-color 0.15s ease;
     }
 
-    .images {
+    textarea#question:focus {
+      border-color: var(--accent);
+    }
+
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .chip {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+      background: var(--accent-soft);
+    }
+
+    /* ===== ALERT BANNER ===== */
+    .banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      background: var(--warning-soft);
+      font-size: 13px;
+    }
+
+    .banner.show { display: flex; }
+
+    /* ===== RESULTS GRID ===== */
+    .results-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-body {
+      padding: 18px;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .meta-pill {
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .answer-content {
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: var(--text);
+    }
+
+    .answer-content h1,
+    .answer-content h2,
+    .answer-content h3 {
+      margin: 14px 0 8px;
+      line-height: 1.3;
+    }
+    .answer-content h1 { font-size: 19px; }
+    .answer-content h2 { font-size: 17px; }
+    .answer-content h3 { font-size: 15px; color: var(--accent); }
+    .answer-content p { margin: 8px 0; }
+    .answer-content ul, .answer-content ol {
+      margin: 8px 0 12px;
+      padding-left: 22px;
+    }
+    .answer-content li { margin: 5px 0; }
+    .answer-content code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+
+    .empty-state {
+      color: var(--text-soft);
+      font-size: 14px;
+      padding: 28px 12px;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .skeleton {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 8px 0;
+    }
+    .skeleton-line {
+      height: 13px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--bg-input) 25%, var(--border) 50%, var(--bg-input) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* ===== SOURCES ===== */
+    .sources-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .source-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .source-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .source-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .tag.safety { background: var(--warning-soft); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .tag.procedure { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(59, 130, 246, 0.35); }
+
+    .source-text {
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+    }
+
+    /* ===== IMAGES ===== */
+    .images-grid {
       display: grid;
       grid-template-columns: 1fr;
       gap: 12px;
-      margin-top: 10px;
     }
 
-    .images img {
+    .image-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: zoom-in;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .image-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .image-card img {
       width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      display: block;
+      background: #ffffff;
+    }
+
+    .image-caption {
+      padding: 8px 11px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+    }
+
+    /* ===== MODALS ===== */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.78);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .modal-lg { max-width: 920px; }
+
+    .modal-header {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 75vh;
+      overflow-y: auto;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 9px 12px;
       border-radius: 8px;
-      border: 1px solid #d1d5db;
-      background: #fafafa;
-      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      outline: none;
     }
 
-    .loading {
-      color: #6b7280;
-      font-style: italic;
+    .lightbox-img {
+      max-width: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+      background: #ffffff;
+      border-radius: 8px;
+      margin: auto;
+      display: block;
     }
 
-    /* ===== RESPONSIVE (MOBILE) ===== */
-    @media (max-width: 900px) {
-      .result-layout {
-        flex-direction: column;
+    @media (max-width: 1024px) {
+      .results-grid {
+        grid-template-columns: 1fr;
       }
+    }
 
-      .answer-panel {
-        border-right: none;
-        border-bottom: 1px solid #e5e7eb;
-        padding-bottom: 15px;
+    @media (max-width: 820px) {
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        transform: translateX(-100%);
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .mobile-menu-btn {
+        display: inline-flex;
       }
     }
   </style>
 </head>
-
 <body>
 
-  <div class="container">
-    <h1>📘 Multimodal Manual Assistant</h1>
-
-    <!-- QUESTION INPUT -->
-    <div class="card">
-      <input id="question" placeholder="Ask something from the manual…" />
-      <button onclick="ask()">Ask</button>
-    </div>
-
-    <!-- RESULT -->
-    <div class="card result-layout">
-
-      <!-- ANSWER -->
-      <div class="answer-panel">
-        <h3>Answer</h3>
-        <div id="answer" class="answer-text loading">
-          Waiting for your question…
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="brand-icon">M</div>
+        <div>
+          <div class="brand-title">Multimodal RAG</div>
+          <div class="brand-sub">Text + CLIP Vision</div>
         </div>
       </div>
+      <button class="btn btn-sm" onclick="toggleTheme()" title="Toggle Light/Dark Theme" id="themeBtn">Light</button>
+    </div>
 
-      <!-- IMAGES -->
-      <div class="image-panel">
-        <h3>Related Images</h3>
-        <div class="images" id="images"></div>
+    <div class="sidebar-section">
+      <div class="section-label">
+        <span>System Status</span>
+        <button class="btn btn-sm" onclick="refreshStatus()">Refresh</button>
+      </div>
+      <div class="status-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="statVectors">—</div>
+          <div class="stat-lbl">Vectors</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statImages">—</div>
+          <div class="stat-lbl">Images</div>
+        </div>
+      </div>
+      <div class="status-pill" id="backendStatusPill">
+        <span class="dot" id="backendDot"></span>
+        <span id="backendStatusText">Connecting…</span>
+      </div>
+      <div class="status-pill" id="llmStatusPill">
+        <span class="dot" id="llmDot"></span>
+        <span id="llmStatusText">Checking LLM key…</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">
+        <span>Document Scope</span>
+      </div>
+      <div class="doc-list" id="docList">
+        <button class="doc-item active" onclick="selectPdf(null)">
+          <span class="doc-name">All Indexed Manuals</span>
+          <span class="badge" id="allChunksBadge">—</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">
+        <span>Recent Queries</span>
+        <button class="btn btn-sm" onclick="clearHistory()">Clear</button>
+      </div>
+      <div class="history-list" id="historyList">
+        <div style="font-size:12px;color:var(--text-soft);">No queries yet</div>
+      </div>
+    </div>
+
+    <div class="sidebar-actions">
+      <button class="btn" style="flex:1" onclick="openIngestModal()">Ingest PDFs</button>
+      <button class="btn" style="flex:1" onclick="openSettingsModal()">Settings</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" onclick="toggleSidebar()">Menu</button>
+        <div class="scope-pill" id="scopePill">Scope: All Indexed Manuals</div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-sm" onclick="openChunksModal()">Inspect Chunks</button>
+        <button class="btn btn-sm" onclick="openSettingsModal()">API &amp; Model</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- API KEY WARNING BANNER -->
+      <div class="banner" id="apiKeyBanner">
+        <div>
+          <strong>Groq API Key not detected in <code>.env</code>.</strong>
+          Retrieval &amp; CLIP image matching still work, and you can add your <code>GROQ_API_KEY</code> in <code>.env</code> or set a session key in Settings.
+        </div>
+        <button class="btn btn-sm" onclick="openSettingsModal()">Set Session Key</button>
       </div>
 
+      <!-- QUERY INPUT -->
+      <section class="query-card">
+        <div class="query-row">
+          <textarea
+            id="question"
+            rows="2"
+            placeholder="Ask a technical question, safety procedure, or component query across your PDFs… (Enter to ask, Shift+Enter for newline)"
+          ></textarea>
+          <button class="btn btn-primary" id="askBtn" onclick="ask()" style="height:48px;padding:0 22px;">
+            Ask RAG
+          </button>
+        </div>
+        <div class="suggestions">
+          <button class="chip" onclick="usePrompt('What are the safety precautions before operating the machine?')">Safety precautions</button>
+          <button class="chip" onclick="usePrompt('How to check hydraulic oil level and maintenance intervals?')">Hydraulic oil check</button>
+          <button class="chip" onclick="usePrompt('How to safely jump start or service the battery?')">Battery service</button>
+          <button class="chip" onclick="usePrompt('Summarize skills and experience in the resume')">Resume summary</button>
+        </div>
+      </section>
+
+      <!-- RESULTS -->
+      <section class="results-grid">
+        <!-- ANSWER & SOURCES -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Answer &amp; Grounded Evidence</div>
+            <button class="btn btn-sm" id="copyBtn" onclick="copyAnswer()" style="display:none;">Copy</button>
+          </div>
+          <div class="panel-body">
+            <div class="meta-bar" id="metaBar" style="display:none;"></div>
+            <div id="answerArea">
+              <div class="empty-state">
+                Ask any question above to retrieve matching manual sections, safety warnings, and CLIP-ranked diagrams.
+              </div>
+            </div>
+            <div class="sources-list" id="sourcesList" style="display:none;"></div>
+          </div>
+        </div>
+
+        <!-- IMAGES -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Related Diagrams &amp; Images</div>
+            <span class="badge" id="imageCountBadge">0</span>
+          </div>
+          <div class="panel-body">
+            <div id="imagesArea" class="images-grid">
+              <div class="empty-state">
+                CLIP-matched images from relevant pages will appear here.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <strong>Settings &amp; Connection</strong>
+        <button class="btn btn-sm" onclick="closeModal('settingsModal')">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label>Backend API Base URL</label>
+          <input id="apiBaseInput" type="text" placeholder="http://127.0.0.1:8000" />
+        </div>
+        <div class="field">
+          <label>Session Groq API Key (optional override if .env is blank)</label>
+          <input id="apiKeyInput" type="password" placeholder="gsk_..." />
+        </div>
+        <div class="field">
+          <label>Groq Model</label>
+          <select id="modelSelect">
+            <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b (Default · Fast &amp; Accurate)</option>
+            <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (120B Reasoning)</option>
+            <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (20B Fast Reasoning)</option>
+            <option value="allam-2-7b">allam-2-7b</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Top-K Context Chunks (<span id="topKLabel">10</span>)</label>
+          <input id="topKInput" type="range" min="3" max="15" value="10" oninput="document.getElementById('topKLabel').innerText=this.value" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn" onclick="closeModal('settingsModal')">Cancel</button>
+          <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INGEST MODAL -->
+  <div class="modal-backdrop" id="ingestModal">
+    <div class="modal">
+      <div class="modal-header">
+        <strong>Ingest PDF Documents</strong>
+        <button class="btn btn-sm" onclick="closeModal('ingestModal')">Close</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:13px;color:var(--text-muted);">
+          Available PDFs found in <code>data/</code>:
+        </div>
+        <div id="availablePdfsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div class="field">
+          <label>PDF Paths (one per line, relative to project root)</label>
+          <textarea id="ingestPathsInput" rows="3" placeholder="data/OMT312630.pdf"></textarea>
+        </div>
+        <div id="ingestResult" style="font-size:12.5px;color:var(--text-muted);"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn" onclick="closeModal('ingestModal')">Cancel</button>
+          <button class="btn btn-primary" id="ingestBtn" onclick="runIngest()">Run Ingestion</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHUNKS INSPECTOR MODAL -->
+  <div class="modal-backdrop" id="chunksModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <strong>Extracted Chunks Inspector</strong>
+        <button class="btn btn-sm" onclick="closeModal('chunksModal')">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <input id="chunkSearchInput" type="text" placeholder="Filter chunks by title, section, or text…" oninput="renderChunksSample()" />
+        </div>
+        <div id="chunksContainer" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="empty-state">Loading chunks…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX MODAL -->
+  <div class="modal-backdrop" id="lightboxModal" onclick="if(event.target===this) closeModal('lightboxModal')">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <strong id="lightboxTitle">Diagram Preview</strong>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-sm" onclick="stepLightbox(-1)">Prev</button>
+          <button class="btn btn-sm" onclick="stepLightbox(1)">Next</button>
+          <button class="btn btn-sm" onclick="closeModal('lightboxModal')">Close</button>
+        </div>
+      </div>
+      <div class="modal-body" style="align-items:center;">
+        <img id="lightboxImg" class="lightbox-img" alt="Diagram preview" />
+      </div>
     </div>
   </div>
 
   <script>
-    async function ask() {
-      const q = document.getElementById("question").value;
-      if (!q) return;
+    let GROQ_MODELS = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "allam-2-7b"];
+    const savedModel = localStorage.getItem("rag_model");
+    const isServedOrigin = window.location.origin.startsWith("http") && ["8000", "8080", "80", ""].includes(window.location.port);
+    const state = {
+      apiBase: localStorage.getItem("rag_api_base") || (isServedOrigin ? "" : "http://127.0.0.1:8000"),
+      apiKey: sessionStorage.getItem("rag_session_api_key") || "",
+      model: GROQ_MODELS.includes(savedModel) ? savedModel : "qwen/qwen3.8-27b",
+      topK: parseInt(localStorage.getItem("rag_top_k") || "10", 10),
+      selectedPdf: null,
+      history: JSON.parse(localStorage.getItem("rag_history") || "[]"),
+      lastAnswer: "",
+      images: [],
+      lightboxIndex: 0,
+      cachedChunks: null,
+      stats: null
+    };
 
-      document.getElementById("answer").innerText = "Loading answer…";
-      document.getElementById("answer").classList.add("loading");
-      document.getElementById("images").innerHTML = "";
+    function apiUrl(path) {
+      const base = state.apiBase.replace(/\/+$/, "");
+      return base + path;
+    }
 
-      const res = await fetch("http://127.0.0.1:8000/query", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: q })
-      });
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
 
-      const data = await res.json();
+    function renderMarkdownLite(md) {
+      const escaped = escapeHtml(md);
+      const lines = escaped.split(/\r?\n/);
+      let html = "";
+      let inUl = false;
+      let inOl = false;
 
-      document.getElementById("answer").innerText =
-        data.answer || "No answer found.";
-      document.getElementById("answer").classList.remove("loading");
+      const closeLists = () => {
+        if (inUl) { html += "</ul>"; inUl = false; }
+        if (inOl) { html += "</ol>"; inOl = false; }
+      };
 
-      if (data.images && data.images.length > 0) {
-        data.images.forEach(imgName => {
-          const img = document.createElement("img");
-          img.src = "http://127.0.0.1:8000/images/" + imgName;
-          document.getElementById("images").appendChild(img);
-        });
+      const inline = (text) => text
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) {
+          closeLists();
+          continue;
+        }
+        if (line.startsWith("### ")) {
+          closeLists();
+          html += `<h3>${inline(line.slice(4))}</h3>`;
+        } else if (line.startsWith("## ")) {
+          closeLists();
+          html += `<h2>${inline(line.slice(3))}</h2>`;
+        } else if (line.startsWith("# ")) {
+          closeLists();
+          html += `<h1>${inline(line.slice(2))}</h1>`;
+        } else if (/^[-*]\s+/.test(line)) {
+          if (inOl) { html += "</ol>"; inOl = false; }
+          if (!inUl) { html += "<ul>"; inUl = true; }
+          html += `<li>${inline(line.replace(/^[-*]\s+/, ""))}</li>`;
+        } else if (/^\d+\.\s+/.test(line)) {
+          if (inUl) { html += "</ul>"; inUl = false; }
+          if (!inOl) { html += "<ol>"; inOl = true; }
+          html += `<li>${inline(line.replace(/^\d+\.\s+/, ""))}</li>`;
+        } else {
+          closeLists();
+          html += `<p>${inline(line)}</p>`;
+        }
+      }
+      closeLists();
+      return html;
+    }
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      localStorage.setItem("rag_theme", next);
+      document.getElementById("themeBtn").innerText = next === "dark" ? "Light" : "Dark";
+    }
+
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("open");
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function openSettingsModal() {
+      document.getElementById("apiBaseInput").value = state.apiBase || "http://127.0.0.1:8000";
+      document.getElementById("apiKeyInput").value = state.apiKey;
+      document.getElementById("modelSelect").value = state.model;
+      document.getElementById("topKInput").value = state.topK;
+      document.getElementById("topKLabel").innerText = state.topK;
+      openModal("settingsModal");
+    }
+
+    function saveSettings() {
+      const base = document.getElementById("apiBaseInput").value.trim();
+      state.apiBase = base === window.location.origin ? "" : base;
+      state.apiKey = document.getElementById("apiKeyInput").value.trim();
+      state.model = document.getElementById("modelSelect").value;
+      state.topK = parseInt(document.getElementById("topKInput").value, 10);
+
+      localStorage.setItem("rag_api_base", state.apiBase);
+      localStorage.setItem("rag_model", state.model);
+      localStorage.setItem("rag_top_k", String(state.topK));
+      if (state.apiKey) {
+        sessionStorage.setItem("rag_session_api_key", state.apiKey);
+      } else {
+        sessionStorage.removeItem("rag_session_api_key");
+      }
+      closeModal("settingsModal");
+      refreshStatus();
+    }
+
+    async function refreshStatus() {
+      const dot = document.getElementById("backendDot");
+      const statusText = document.getElementById("backendStatusText");
+      const llmDot = document.getElementById("llmDot");
+      const llmText = document.getElementById("llmStatusText");
+
+      try {
+        const res = await fetch(apiUrl("/stats"));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        state.stats = data;
+
+        document.getElementById("statVectors").innerText = Number(data.total_vectors || 0).toLocaleString();
+        document.getElementById("statImages").innerText = Number(data.extracted_images || 0).toLocaleString();
+        document.getElementById("allChunksBadge").innerText = Number(data.total_vectors || 0).toLocaleString();
+
+        dot.className = "dot ok";
+        statusText.innerText = data.vector_store_initialized ? "Backend Ready" : "Index Empty";
+
+        const hasKey = Boolean(data.groq_configured || state.apiKey);
+        llmDot.className = hasKey ? "dot ok" : "dot warn";
+        llmText.innerText = data.groq_configured
+          ? "Groq Key: Configured (.env)"
+          : (state.apiKey ? "Groq Key: Session Override" : "Groq Key: Not Set");
+
+        document.getElementById("apiKeyBanner").classList.toggle("show", !hasKey);
+        renderDocList(data.indexed_pdfs || []);
+        loadModels();
+      } catch (err) {
+        dot.className = "dot err";
+        statusText.innerText = "Backend Offline";
+        llmDot.className = "dot err";
+        llmText.innerText = "Start uvicorn on :8000";
       }
     }
-  </script>
 
+    async function loadModels() {
+      try {
+        const res = await fetch(apiUrl("/models"));
+        if (!res.ok) return;
+        const data = await res.json();
+        const models = data.models || [];
+        if (!models.length) return;
+        GROQ_MODELS = models;
+        if (!GROQ_MODELS.includes(state.model)) {
+          state.model = GROQ_MODELS[0];
+          localStorage.setItem("rag_model", state.model);
+        }
+        const select = document.getElementById("modelSelect");
+        select.innerHTML = models.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+        select.value = state.model;
+      } catch (_) {}
+    }
+
+    function renderDocList(pdfs) {
+      const list = document.getElementById("docList");
+      const total = state.stats ? state.stats.total_vectors : 0;
+      let html = `
+        <button class="doc-item ${state.selectedPdf === null ? "active" : ""}" onclick="selectPdf(null)">
+          <span class="doc-name">All Indexed Manuals</span>
+          <span class="badge">${Number(total || 0).toLocaleString()}</span>
+        </button>
+      `;
+      for (const pdf of pdfs) {
+        const active = state.selectedPdf === pdf.name ? "active" : "";
+        html += `
+          <button class="doc-item ${active}" onclick='selectPdf(${JSON.stringify(pdf.name)})' title="${escapeHtml(pdf.name)}">
+            <span class="doc-name">${escapeHtml(pdf.name)}</span>
+            <span class="badge">${Number(pdf.chunks || 0).toLocaleString()}</span>
+          </button>
+        `;
+      }
+      list.innerHTML = html;
+    }
+
+    function selectPdf(pdfName) {
+      state.selectedPdf = pdfName;
+      document.getElementById("scopePill").innerText = pdfName
+        ? `Scope: ${pdfName}`
+        : "Scope: All Indexed Manuals";
+      if (state.stats) renderDocList(state.stats.indexed_pdfs || []);
+      document.getElementById("sidebar").classList.remove("open");
+    }
+
+    function renderHistory() {
+      const list = document.getElementById("historyList");
+      if (!state.history.length) {
+        list.innerHTML = `<div style="font-size:12px;color:var(--text-soft);">No queries yet</div>`;
+        return;
+      }
+      list.innerHTML = state.history.map((q, idx) => `
+        <button class="history-item" onclick="usePrompt(state.history[${idx}], true)" title="${escapeHtml(q)}">
+          ${escapeHtml(q)}
+        </button>
+      `).join("");
+    }
+
+    function pushHistory(q) {
+      state.history = [q, ...state.history.filter(item => item !== q)].slice(0, 12);
+      localStorage.setItem("rag_history", JSON.stringify(state.history));
+      renderHistory();
+    }
+
+    function clearHistory() {
+      state.history = [];
+      localStorage.removeItem("rag_history");
+      renderHistory();
+    }
+
+    function usePrompt(text, autoRun = false) {
+      const input = document.getElementById("question");
+      input.value = text;
+      input.focus();
+      if (autoRun) ask();
+    }
+
+    async function ask() {
+      const input = document.getElementById("question");
+      const q = input.value.trim();
+      if (!q) return;
+
+      const askBtn = document.getElementById("askBtn");
+      const answerArea = document.getElementById("answerArea");
+      const sourcesList = document.getElementById("sourcesList");
+      const imagesArea = document.getElementById("imagesArea");
+      const metaBar = document.getElementById("metaBar");
+      const copyBtn = document.getElementById("copyBtn");
+
+      askBtn.disabled = true;
+      askBtn.innerText = "Searching…";
+      copyBtn.style.display = "none";
+      metaBar.style.display = "none";
+      sourcesList.style.display = "none";
+      document.getElementById("imageCountBadge").innerText = "…";
+
+      answerArea.innerHTML = `
+        <div class="skeleton">
+          <div class="skeleton-line" style="width:72%"></div>
+          <div class="skeleton-line" style="width:94%"></div>
+          <div class="skeleton-line" style="width:86%"></div>
+          <div class="skeleton-line" style="width:60%"></div>
+        </div>
+      `;
+      imagesArea.innerHTML = `<div class="empty-state">Ranking related diagrams with CLIP…</div>`;
+
+      pushHistory(q);
+      const t0 = performance.now();
+
+      try {
+        const res = await fetch(apiUrl("/query"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question: q,
+            pdf_filter: state.selectedPdf,
+            top_k: state.topK,
+            api_key: state.apiKey || null,
+            model: state.model
+          })
+        });
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch (_) {
+          throw new Error(`HTTP ${res.status}: ${rawText.slice(0, 200)}`);
+        }
+        const elapsedMs = Math.round(performance.now() - t0);
+
+        if (data.error && !data.sources) {
+          answerArea.innerHTML = `<div class="source-card" style="border-color:var(--danger);color:var(--danger);">${escapeHtml(data.error)}</div>`;
+          imagesArea.innerHTML = `<div class="empty-state">No images retrieved.</div>`;
+          document.getElementById("imageCountBadge").innerText = "0";
+          return;
+        }
+
+        metaBar.style.display = "flex";
+        metaBar.innerHTML = `
+          <span class="meta-pill">Top PDF: ${escapeHtml(data.source_pdf || "N/A")}</span>
+          <span class="meta-pill">Sources: ${Number(data.num_sources || 0)}</span>
+          <span class="meta-pill">Images: ${(data.images || []).length}</span>
+          <span class="meta-pill">${elapsedMs} ms</span>
+        `;
+
+        if (data.answer) {
+          state.lastAnswer = data.answer;
+          copyBtn.style.display = "inline-flex";
+          answerArea.innerHTML = `<div class="answer-content">${renderMarkdownLite(data.answer)}</div>`;
+        } else {
+          state.lastAnswer = "";
+          answerArea.innerHTML = `
+            <div class="source-card" style="border-color:var(--warning);">
+              <strong style="color:var(--warning);">LLM Generation Skipped</strong>
+              <div style="margin-top:6px;font-size:13px;color:var(--text-muted);">${escapeHtml(data.error || "Configure GROQ_API_KEY in .env or Settings.")}</div>
+            </div>
+          `;
+        }
+
+        const sources = data.sources || [];
+        if (sources.length) {
+          sourcesList.style.display = "flex";
+          sourcesList.innerHTML = `<div class="section-label" style="margin-bottom:4px;"><span>Retrieved Chunks (${sources.length})</span></div>` +
+            sources.map((src, i) => `
+              <div class="source-card">
+                <div class="source-head">
+                  <div class="source-title">#${i + 1} · ${escapeHtml(src.title || src.section || "Document Section")}</div>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <span class="tag ${src.context_type === "safety" ? "safety" : "procedure"}">${escapeHtml(src.context_type || "text")}</span>
+                    <span class="badge">${escapeHtml(src.pdf_name || "")} · p.${escapeHtml(src.page ?? "?")}</span>
+                  </div>
+                </div>
+                <div class="source-text">${escapeHtml(src.text || "")}</div>
+              </div>
+            `).join("");
+        }
+
+        state.images = data.images || [];
+        document.getElementById("imageCountBadge").innerText = String(state.images.length);
+        if (state.images.length) {
+          imagesArea.innerHTML = state.images.map((imgName, idx) => `
+            <div class="image-card" onclick="openLightbox(${idx})">
+              <img src="${apiUrl("/images/" + encodeURIComponent(imgName))}" alt="Retrieved diagram ${idx + 1}" loading="lazy" />
+              <div class="image-caption">
+                <span>Diagram #${idx + 1}</span>
+                <span>Click to zoom</span>
+              </div>
+            </div>
+          `).join("");
+        } else {
+          imagesArea.innerHTML = `<div class="empty-state">No diagrams matched this query.</div>`;
+        }
+      } catch (err) {
+        answerArea.innerHTML = `<div class="source-card" style="border-color:var(--danger);color:var(--danger);">Request failed: ${escapeHtml(err.message)}. Make sure the FastAPI server is running.</div>`;
+        imagesArea.innerHTML = `<div class="empty-state">Backend unreachable.</div>`;
+        document.getElementById("imageCountBadge").innerText = "0";
+      } finally {
+        askBtn.disabled = false;
+        askBtn.innerText = "Ask RAG";
+      }
+    }
+
+    function copyAnswer() {
+      if (!state.lastAnswer) return;
+      navigator.clipboard.writeText(state.lastAnswer);
+      const btn = document.getElementById("copyBtn");
+      btn.innerText = "Copied";
+      setTimeout(() => { btn.innerText = "Copy"; }, 1400);
+    }
+
+    function openLightbox(idx) {
+      if (!state.images.length) return;
+      state.lightboxIndex = idx;
+      updateLightbox();
+      openModal("lightboxModal");
+    }
+
+    function stepLightbox(delta) {
+      if (!state.images.length) return;
+      state.lightboxIndex = (state.lightboxIndex + delta + state.images.length) % state.images.length;
+      updateLightbox();
+    }
+
+    function updateLightbox() {
+      const imgName = state.images[state.lightboxIndex];
+      document.getElementById("lightboxTitle").innerText = `Diagram ${state.lightboxIndex + 1} of ${state.images.length} (${imgName})`;
+      document.getElementById("lightboxImg").src = apiUrl("/images/" + encodeURIComponent(imgName));
+    }
+
+    function openIngestModal() {
+      const box = document.getElementById("availablePdfsList");
+      const pdfs = (state.stats && state.stats.available_pdfs) || [];
+      if (pdfs.length) {
+        box.innerHTML = pdfs.map(name => `
+          <button class="doc-item" style="border-color:var(--border);background:var(--bg-input);" onclick='appendIngestPath(${JSON.stringify("data/" + name)})'>
+            <span class="doc-name">data/${escapeHtml(name)}</span>
+            <span class="badge">+ Add</span>
+          </button>
+        `).join("");
+      } else {
+        box.innerHTML = `<div style="font-size:12px;color:var(--text-soft);">No PDFs found in data/</div>`;
+      }
+      document.getElementById("ingestResult").innerText = "";
+      openModal("ingestModal");
+    }
+
+    function appendIngestPath(path) {
+      const ta = document.getElementById("ingestPathsInput");
+      const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!lines.includes(path)) lines.push(path);
+      ta.value = lines.join("\n");
+    }
+
+    async function runIngest() {
+      const paths = document.getElementById("ingestPathsInput").value
+        .split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!paths.length) return;
+
+      const btn = document.getElementById("ingestBtn");
+      const out = document.getElementById("ingestResult");
+      btn.disabled = true;
+      btn.innerText = "Ingesting…";
+      out.innerText = "Extracting text, images, and generating embeddings…";
+
+      try {
+        const res = await fetch(apiUrl("/ingest"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pdf_paths: paths })
+        });
+        const data = await res.json();
+        out.innerText = data.error ? `Error: ${data.error}` : `Success: ${data.chunks_indexed} chunks indexed from ${data.pdfs_processed} PDF(s).`;
+        refreshStatus();
+      } catch (err) {
+        out.innerText = `Failed: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Run Ingestion";
+      }
+    }
+
+    async function openChunksModal() {
+      openModal("chunksModal");
+      if (state.cachedChunks) {
+        renderChunksSample();
+        return;
+      }
+      const container = document.getElementById("chunksContainer");
+      container.innerHTML = `<div class="empty-state">Loading chunks…</div>`;
+      try {
+        const res = await fetch(apiUrl("/chunks"));
+        const data = await res.json();
+        state.cachedChunks = data.chunks || [];
+        renderChunksSample();
+      } catch (err) {
+        container.innerHTML = `<div class="empty-state">Failed to load chunks: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderChunksSample() {
+      const container = document.getElementById("chunksContainer");
+      const q = document.getElementById("chunkSearchInput").value.trim().toLowerCase();
+      const chunks = state.cachedChunks || [];
+      const filtered = q
+        ? chunks.filter(c =>
+            (c.title || "").toLowerCase().includes(q) ||
+            (c.section || "").toLowerCase().includes(q) ||
+            (c.text || "").toLowerCase().includes(q)
+          )
+        : chunks;
+      const slice = filtered.slice(0, 30);
+      if (!slice.length) {
+        container.innerHTML = `<div class="empty-state">No matching chunks found.</div>`;
+        return;
+      }
+      container.innerHTML = `<div style="font-size:12px;color:var(--text-soft);">Showing ${slice.length} of ${filtered.length} matching chunks</div>` +
+        slice.map(c => `
+          <div class="source-card">
+            <div class="source-head">
+              <div class="source-title">${escapeHtml(c.title || c.section || "Untitled")}</div>
+              <span class="badge">${escapeHtml(c.pdf_name || "")} · p.${escapeHtml(c.page ?? "?")} · ${(c.images || []).length} img</span>
+            </div>
+            <div class="source-text">${escapeHtml((c.text || "").slice(0, 420))}</div>
+          </div>
+        `).join("");
+    }
+
+    // Init
+    (function init() {
+      const savedTheme = localStorage.getItem("rag_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", savedTheme);
+      document.getElementById("themeBtn").innerText = savedTheme === "dark" ? "Light" : "Dark";
+
+      const qInput = document.getElementById("question");
+      qInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          ask();
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeModal("lightboxModal");
+          closeModal("settingsModal");
+          closeModal("ingestModal");
+          closeModal("chunksModal");
+        } else if (document.getElementById("lightboxModal").classList.contains("open")) {
+          if (e.key === "ArrowRight") stepLightbox(1);
+          if (e.key === "ArrowLeft") stepLightbox(-1);
+        }
+      });
+
+      renderHistory();
+      refreshStatus();
+    })();
+  </script>
 </body>
 </html>
