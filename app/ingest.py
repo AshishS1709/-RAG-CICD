@@ -119,11 +119,7 @@ def is_toc_entry(chunk: dict) -> bool:
         "page ",
     ]
     text_lower = text.lower()
-    for pattern in toc_patterns:
-        if pattern in text_lower and len(text) < 200:
-            return True
-    
-    return False
+    return any(pattern in text_lower and len(text) < 200 for pattern in toc_patterns)
 
 def extract_images_with_position(page, doc):
     """Extract images and track their Y-position on the page"""

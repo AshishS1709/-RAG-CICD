@@ -3,6 +3,7 @@ import re
 from app.embeddings import embed_query, get_relevant_images
 from app.vector_store import VectorStore
 
+
 def is_safety_section(text: str) -> bool:
     """Check if text contains safety-related keywords"""
     keywords = [

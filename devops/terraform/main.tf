@@ -8,6 +8,9 @@ data "aws_caller_identity" "current" {}
 # KMS Key for ECR & CloudWatch Log Encryption
 # -----------------------------------------------------------------------------
 data "aws_iam_policy_document" "kms" {
+  #checkov:skip=CKV_AWS_109:KMS key resource policy requires * resource to refer to the key itself
+  #checkov:skip=CKV_AWS_111:KMS key resource policy scopes write actions to this KMS key only
+  #checkov:skip=CKV_AWS_356:AWS KMS key policies require resource = "*" on the key itself
   statement {
     sid       = "EnableRootAccountPermissions"
     actions   = ["kms:*"]

@@ -21,7 +21,7 @@ class MetricsRegistry:
 
     def _new_histogram(self) -> dict:
         return {
-            "buckets": {b: 0 for b in self.DURATION_BUCKETS},
+            "buckets": dict.fromkeys(self.DURATION_BUCKETS, 0),
             "count": 0,
             "sum": 0.0,
         }
