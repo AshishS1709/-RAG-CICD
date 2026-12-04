@@ -7,10 +7,10 @@ import numpy as np
 
 os.environ.setdefault("RAG_SKIP_MODEL_LOAD", "1")
 
-import app.vector_store as vs_module  # noqa: E402
-from app.ingest import build_chunk, extract_overlap, find_nearby_images, is_toc_entry  # noqa: E402
-from app.llm import generate_answer, get_groq_api_key  # noqa: E402
-from app.query import is_safety_section, merge_overlapping_contexts, query_rag  # noqa: E402
+import app.vector_store as vs_module
+from app.ingest import build_chunk, extract_overlap, find_nearby_images, is_toc_entry
+from app.llm import generate_answer, get_groq_api_key
+from app.query import is_safety_section, merge_overlapping_contexts, query_rag
 
 
 class TestVectorStoreAndChunkingIntegration(unittest.TestCase):

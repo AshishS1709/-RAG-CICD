@@ -1,5 +1,7 @@
 import os
+
 import requests
+
 from app import load_env_file
 
 load_env_file()
@@ -40,7 +42,7 @@ def list_groq_models(override_key: str | None = None) -> list[str]:
         # Keep preferred default first if available
         models.sort(key=lambda m: (0 if m == MODEL else 1, m))
         return models or DEFAULT_GROQ_MODELS
-    except Exception:
+    except (requests.RequestException, ValueError, KeyError):
         return DEFAULT_GROQ_MODELS
 
 
@@ -150,10 +152,10 @@ Please provide a comprehensive answer based on the context above.
         error_detail = ""
         try:
             error_detail = response.json().get("error", {}).get("message", "")
-        except Exception:
-            pass
+        except (ValueError, KeyError):
+            error_detail = f"HTTP {response.status_code}"
         
         raise RuntimeError(f"Groq API error: {e}. Details: {error_detail}")
     
-    except Exception as e:
-        raise RuntimeError(f"Failed to generate answer: {str(e)}")
+    except requests.RequestException as e:
+        raise RuntimeError(f"Failed to generate answer: {e!s}")

@@ -1,7 +1,11 @@
-import fitz
+import json
+import logging
 import os
 from uuid import uuid4
-import json
+
+import fitz
+
+logger = logging.getLogger(__name__)
 
 IMAGE_DIR = "data/images"
 TMP = "data/chunks/.tmp_chunks.json"
@@ -27,7 +31,7 @@ def extract_pdf(pdf_path):
         
         # Skip page 0 (usually table of contents)
         if page_no == 0:
-            print(f"   [SKIP] Skipping page 0 (TOC)")
+            print("   [SKIP] Skipping page 0 (TOC)")
             continue
         
         # Extract images with positions
@@ -159,7 +163,8 @@ def extract_images_with_position(page, doc):
                     "height": height
                 })
             
-        except Exception:
+        except (OSError, RuntimeError, ValueError) as exc:
+            logger.debug("Skipping image xref %s: %s", xref, exc)
             continue
     
     return image_data
@@ -180,7 +185,7 @@ def chunk_by_structure(page, page_no, image_data, pdf_name):
     overlap_buffer = []
     
     for block in text_blocks:
-        x0, y0, x1, y1, text, block_no, block_type = block
+        _x0, y0, _x1, y1, text, _block_no, _block_type = block
         
         text = text.strip()
         if not text:
@@ -222,16 +227,14 @@ def chunk_by_structure(page, page_no, image_data, pdf_name):
             # TITLE DETECTION
             is_title = False
             
-            if line and line[0].isupper():
-                if len(line) < 100:
-                    if not line[0].isdigit():
-                        sentence_starters = [
-                            'the ', 'a ', 'an ', 'to ', 'if ', 'when ', 
-                            'this ', 'these ', 'do not', 'always', 'never',
-                            'before ', 'after ', 'during '
-                        ]
-                        if not any(line.lower().startswith(s) for s in sentence_starters):
-                            is_title = True
+            if line and line[0].isupper() and len(line) < 100 and not line[0].isdigit():
+                sentence_starters = [
+                    'the ', 'a ', 'an ', 'to ', 'if ', 'when ',
+                    'this ', 'these ', 'do not', 'always', 'never',
+                    'before ', 'after ', 'during '
+                ]
+                if not any(line.lower().startswith(s) for s in sentence_starters):
+                    is_title = True
             
             if is_title:
                 # Flush previous chunk with overlap

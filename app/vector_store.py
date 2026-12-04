@@ -1,7 +1,7 @@
-import faiss
-import pickle
 import os
-from typing import List, Dict
+import pickle
+
+import faiss
 
 INDEX_PATH = "data/index/index.faiss"
 META_PATH = "data/index/meta.pkl"
@@ -10,7 +10,7 @@ class VectorStore:
     def __init__(self, dim: int = 768):  #  Updated from 384 to 768
         self.dim = dim
         self.index = None
-        self.metadata: List[Dict] = []
+        self.metadata: list[dict] = []
 
     def exists(self) -> bool:
         """Check if index exists"""
@@ -30,7 +30,7 @@ class VectorStore:
         
         print(f" Loaded index with {len(self.metadata)} entries")
 
-    def add(self, vectors, metas: List[Dict]):
+    def add(self, vectors, metas: list[dict]):
         """
         Add vectors and metadata to the store
         Args:
@@ -71,7 +71,7 @@ class VectorStore:
         
         print(f" Saved index with {len(self.metadata)} entries")
 
-    def search(self, query_vector, k: int = 5) -> List[Dict]:
+    def search(self, query_vector, k: int = 5) -> list[dict]:
         """
         Search for similar vectors
         

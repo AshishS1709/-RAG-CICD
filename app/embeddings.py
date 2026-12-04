@@ -1,11 +1,31 @@
-from sentence_transformers import SentenceTransformer
-from transformers import CLIPProcessor, CLIPModel
+import gc  # Garbage collection
+import logging
+import os
+
+import numpy as np
 import torch
 from PIL import Image
-import os
+from sentence_transformers import SentenceTransformer
 from tqdm import tqdm
-import numpy as np
-import gc  #  Garbage collection
+from transformers import CLIPModel, CLIPProcessor, PreTrainedModel
+
+logger = logging.getLogger(__name__)
+
+# Compatibility shim for NomicBertModel on transformers >= 5.0 where get_extended_attention_mask was removed.
+if not hasattr(PreTrainedModel, "get_extended_attention_mask"):
+    def _get_extended_attention_mask(self, attention_mask, input_shape, device=None, dtype=None):
+        if dtype is None:
+            dtype = self.dtype if hasattr(self, "dtype") else torch.float32
+        if attention_mask.dim() == 3:
+            extended = attention_mask[:, None, :, :]
+        elif attention_mask.dim() == 2:
+            extended = attention_mask[:, None, None, :]
+        else:
+            raise ValueError(f"Wrong shape for attention_mask ({attention_mask.shape})")
+        extended = extended.to(dtype=dtype)
+        return (1.0 - extended) * torch.finfo(dtype).min
+
+    PreTrainedModel.get_extended_attention_mask = _get_extended_attention_mask
 
 # Initialize model (can be skipped in CI/unit tests via RAG_SKIP_MODEL_LOAD=1)
 if os.getenv("RAG_SKIP_MODEL_LOAD") == "1":
@@ -84,7 +104,7 @@ def embed(texts: list[str], batch_size=16):  #  Smaller batch for low RAM
                     all_embeddings.append(batch_embeddings)
                     pbar.update(len(batch))
                 else:
-                    raise e
+                    raise
     
     embeddings = np.vstack(all_embeddings)
     print(f" Generated {len(embeddings)} embeddings (dim={embeddings.shape[1]})")
@@ -130,7 +150,8 @@ def get_relevant_images(question: str, image_paths: list, top_k=2):
                     img.thumbnail((512, 512))
                 images.append(img)
                 valid_paths.append(img_path)
-            except Exception:
+            except (OSError, ValueError) as exc:
+                logger.debug("Skipping unreadable image %s: %s", img_path, exc)
                 continue
     
     if not images:
@@ -154,6 +175,6 @@ def get_relevant_images(question: str, image_paths: list, top_k=2):
         
         return [valid_paths[i] for i in top_indices]
         
-    except Exception as e:
+    except (RuntimeError, ValueError, OSError) as e:
         print(f"  CLIP error: {e}")
         return valid_paths[:top_k]

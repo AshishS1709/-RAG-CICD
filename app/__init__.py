@@ -1,5 +1,8 @@
+import logging
 import os
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 def load_env_file() -> None:
@@ -17,8 +20,8 @@ def load_env_file() -> None:
             val = val.strip().strip('"').strip("'")
             if key and val and not os.getenv(key):
                 os.environ[key] = val
-    except Exception:
-        pass
+    except OSError as exc:
+        logger.warning("Could not read .env file: %s", exc)
 
 
 load_env_file()

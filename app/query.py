@@ -1,4 +1,5 @@
 import re
+
 from app.embeddings import embed_query, get_relevant_images
 from app.vector_store import VectorStore
 
@@ -91,7 +92,7 @@ def query_rag(question: str, pdf_filter: str | None = None, top_k: int = 10):
     results = store.search(q_vec, k=60 if pdf_filter else 40)  # Get more candidates for better filtering
     # prioritization based on title/section matching
     question_lower = question.lower()
-    question_words = set(word for word in question_lower.split() if len(word) > 3)
+    question_words = {word for word in question_lower.split() if len(word) > 3}
     exact_matches = []      # Title exactly contains query
     partial_matches = []    # Title contains query words
     other_results = []      # Rest of results
@@ -103,7 +104,6 @@ def query_rag(question: str, pdf_filter: str | None = None, top_k: int = 10):
             continue
         
         title = (r.get("title") or "").lower()
-        section = (r.get("section") or "").lower()
         
         # Priority 1: Exact match - title exactly equals query (no extra words)
         title_stripped = title.strip().replace("  ", " ")
@@ -126,9 +126,7 @@ def query_rag(question: str, pdf_filter: str | None = None, top_k: int = 10):
             title_words = set(title.split())
             word_overlap = len(question_words & title_words)
             
-            if word_overlap >= 2:
-                partial_matches.append((r, word_overlap))
-            elif word_overlap == 1 and len(question_words) == 1:
+            if word_overlap >= 2 or (word_overlap == 1 and len(question_words) == 1):
                 partial_matches.append((r, word_overlap))
             else:
                 other_results.append(r)
@@ -186,7 +184,7 @@ def query_rag(question: str, pdf_filter: str | None = None, top_k: int = 10):
     context = merge_overlapping_contexts(context)
     
     # Debug logging
-    print(f"Retrieval stats:")
+    print("Retrieval stats:")
     print(f"   - Exact title matches: {len(exact_matches)}")
     print(f"   - Partial title matches: {len(partial_match_chunks)}")
     print(f"   - Other results: {len(other_results)}")

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("RAG_SKIP_MODEL_LOAD", "1")
 
-from app.main import app  # noqa: E402
+from app.main import app
 
 
 async def asgi_request(method: str, path: str, body: dict | None = None) -> tuple[int, dict[str, str], bytes]:

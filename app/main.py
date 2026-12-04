@@ -1,18 +1,23 @@
+import json
+import logging
 import os
 import time
 from pathlib import Path
+
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import BaseModel
-from typing import List, Optional
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
-from app.ingest import extract_pdf
+from pydantic import BaseModel
+
 from app.captioning import caption_image
 from app.embeddings import embed
-from app.vector_store import VectorStore
-from app.query import query_rag
+from app.ingest import extract_pdf
 from app.llm import generate_answer, get_groq_api_key, list_groq_models
 from app.metrics import metrics
+from app.query import query_rag
+from app.vector_store import VectorStore
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Multimodal RAG System")
 store = VectorStore()
@@ -44,14 +49,14 @@ async def prometheus_metrics_middleware(request: Request, call_next):
             metrics.record_http(request.method, path, status_code, time.perf_counter() - start)
 
 class IngestRequest(BaseModel):
-    pdf_paths: List[str]
+    pdf_paths: list[str]
 
 class QueryRequest(BaseModel):
     question: str
-    pdf_filter: Optional[str] = None
+    pdf_filter: str | None = None
     top_k: int = 10
-    api_key: Optional[str] = None
-    model: Optional[str] = None
+    api_key: str | None = None
+    model: str | None = None
 
 
 @app.get("/")
@@ -73,8 +78,8 @@ def ingest_pdf(req: IngestRequest):
         try:
             records = extract_pdf(pdf_path)
             all_records.extend(records)
-        except Exception as e:
-            return {"error": f"Failed to process {pdf_path}: {str(e)}"}
+        except (OSError, RuntimeError, ValueError) as e:
+            return {"error": f"Failed to process {pdf_path}: {e!s}"}
 
     texts = []
     metas = []
@@ -151,10 +156,10 @@ def query(req: QueryRequest):
             pdf_filter=req.pdf_filter or None,
             top_k=req.top_k,
         )
-    except Exception as e:
+    except (RuntimeError, ValueError, OSError) as e:
         retrieval_s = time.perf_counter() - t_ret
         metrics.record_query("retrieval_error", retrieval_s, None, 0, 0)
-        return {"error": f"Retrieval failed: {str(e)}"}
+        return {"error": f"Retrieval failed: {e!s}"}
     retrieval_s = time.perf_counter() - t_ret
 
     if "error" in result:
@@ -198,7 +203,7 @@ def query(req: QueryRequest):
             model=req.model,
         )
         llm_s = time.perf_counter() - t_llm
-    except Exception as e:
+    except (RuntimeError, ValueError, OSError) as e:
         llm_s = time.perf_counter() - t_llm
         metrics.record_query("llm_error", retrieval_s, llm_s, len(sources), len(result["images"]))
         return {
@@ -236,8 +241,8 @@ def prometheus_metrics():
             local_store = VectorStore()
             local_store.load()
             metrics.set_vector_store_entries(len(local_store.metadata))
-        except Exception:
-            pass
+        except (OSError, RuntimeError, ValueError) as exc:
+            logger.debug("Could not inspect vector store for /metrics: %s", exc)
     return PlainTextResponse(
         metrics.export_prometheus(),
         media_type="text/plain; version=0.0.4; charset=utf-8",
@@ -306,9 +311,6 @@ def stats():
 @app.get("/chunks")
 def get_all_chunks():
     """Return all extracted chunks for inspection"""
-    import os
-    import json
-
     path = "data/chunks/raw_chunks.json"
 
     if not os.path.exists(path):
@@ -321,8 +323,8 @@ def get_all_chunks():
             "total_chunks": len(chunks),
             "chunks": chunks
         }
-    except Exception as e:
-        return {"error": f"Failed to read chunks: {str(e)}"}
+    except (OSError, json.JSONDecodeError, ValueError) as e:
+        return {"error": f"Failed to read chunks: {e!s}"}
 
 
 '''@app.get("/debug/search/{query}")
