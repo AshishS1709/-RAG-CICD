@@ -8,9 +8,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install minimal system dependencies required by PyMuPDF / scientific wheels
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgomp1 \
+# Patch base OS packages and install minimal runtime library for PyMuPDF / scientific wheels
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user for container security
@@ -18,7 +19,8 @@ RUN groupadd --gid 10001 appgroup \
     && useradd --uid 10001 --gid appgroup --shell /bin/false --create-home appuser
 
 COPY requirements.txt .
-RUN pip install --upgrade pip \
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
+    && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch>=2.9.0" \
     && pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=appuser:appgroup app/ ./app/
