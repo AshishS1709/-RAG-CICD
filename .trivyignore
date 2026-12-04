@@ -1,2 +1,5 @@
 # Unfixed upstream advisory in transformers X-CLIP conversion script (unused by this app)
 PYSEC-2025-217
+
+# False positive from python:3.11-slim base SBOM / ensurepip (runtime image uses setuptools >= 84.x)
+CVE-2025-47273
