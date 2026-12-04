@@ -1,6 +1,8 @@
 # DevOps, DevSecOps CI/CD, IaC & Monitoring Guide
 
-All DevOps assets live inside `devops/`, while the GitHub Actions pipeline lives in [`.github/workflows/devsecops-ci-cd.yml`](../.github/workflows/devsecops-ci-cd.yml) (required by GitHub Actions).
+All DevOps assets live inside `devops/`, while the separated GitHub Actions CI & CD pipelines live in `.github/workflows/`:
+- **CI Pipeline ([`ci.yml`](../.github/workflows/ci.yml))**: Runs on pushes/PRs (`SAST & Secret Scan`, `Dependency Vulnerability Scan`, `Integration & E2E Tests`, `IaC Validation & Security Scan`, and `Docker Build & Trivy Scan` for both frontend & backend).
+- **CD Pipeline ([`cd.yml`](../.github/workflows/cd.yml))**: Triggers automatically via `workflow_run` **only after `DevSecOps CI Pipeline` succeeds on `main`**, publishing both verified images to GHCR (`multimodel-backend`, `multimodel-frontend`) and running the `production` rollout stage.
 
 ## Directory Structure
 - `devops/docker/`

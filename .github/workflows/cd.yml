@@ -1,0 +1,88 @@
+name: DevSecOps CD Pipeline
+
+on:
+  workflow_run:
+    workflows: ["DevSecOps CI Pipeline"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Publish Verified Docker Images to GHCR (only after CI succeeds)
+  # ---------------------------------------------------------------------------
+  publish-images:
+    name: Publish Verified Images (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: multimodel-backend
+            dockerfile: devops/docker/Dockerfile.backend
+          - component: multimodel-frontend
+            dockerfile: devops/docker/Dockerfile.frontend
+    steps:
+      - name: Checkout verified CI commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.component }}
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest
+
+      - name: Build and push verified image to GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+
+  # ---------------------------------------------------------------------------
+  # 2. Continuous Delivery Rollout to Production Environment
+  # ---------------------------------------------------------------------------
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [publish-images]
+    environment:
+      name: production
+    steps:
+      - name: Checkout verified CI commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Rollout summary & deployment hook
+        run: |
+          OWNER_LOWER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          TARGET_SHA="${{ github.event.workflow_run.head_sha || github.sha }}"
+          echo "CI verified commit: ${TARGET_SHA}"
+          echo "Published container images:"
+          echo " - ghcr.io/${OWNER_LOWER}/multimodel-backend:sha-${TARGET_SHA::7}"
+          echo " - ghcr.io/${OWNER_LOWER}/multimodel-frontend:sha-${TARGET_SHA::7}"
+          echo "Add AWS_ROLE_TO_ASSUME or KUBE_CONFIG_DATA in Environment 'production' to execute automated ECS/K8s rollout."

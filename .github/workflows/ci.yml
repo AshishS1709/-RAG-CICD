@@ -1,4 +1,4 @@
-name: DevSecOps CI/CD Pipeline
+name: DevSecOps CI Pipeline
 
 on:
   push:
@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
   security-events: write
 
 env:
@@ -158,7 +157,7 @@ jobs:
           terraform init -backend=false
           terraform validate
 
-      - name: Checkov IaC Security Scan (Terraform & Kubernetes)
+      - name: Checkov IaC Security Scan (Terraform, Kubernetes & Docker)
         uses: bridgecrewio/checkov-action@v12
         with:
           directory: devops
@@ -166,7 +165,7 @@ jobs:
           soft_fail: false
 
   # ---------------------------------------------------------------------------
-  # 5. Docker Build, Container Vulnerability Scan & Registry Push (Frontend + Backend)
+  # 5. Docker Build & Trivy Vulnerability Scan (Frontend + Backend)
   # ---------------------------------------------------------------------------
   docker-build-and-scan:
     name: Docker Build & Trivy Scan (${{ matrix.component }})
@@ -191,23 +190,6 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GitHub Container Registry
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.component }}
-          tags: |
-            type=sha,prefix=sha-
-            type=raw,value=latest,enable={{is_default_branch}}
-
       - name: Build Docker image (local load for Trivy scan)
         uses: docker/build-push-action@v6
         with:
@@ -227,36 +209,3 @@ jobs:
           format: table
           severity: CRITICAL,HIGH
           exit-code: "1"
-
-      - name: Push verified image to GHCR
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ${{ matrix.dockerfile }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.component }}
-
-  # ---------------------------------------------------------------------------
-  # 6. Continuous Delivery (Deploy + Smoke Check)
-  # ---------------------------------------------------------------------------
-  deploy-cd:
-    name: Continuous Delivery Rollout
-    runs-on: ubuntu-latest
-    needs: [docker-build-and-scan]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    environment:
-      name: production
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Deployment summary
-        run: |
-          OWNER_LOWER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          echo "Verified images ready for rollout:"
-          echo " - ghcr.io/${OWNER_LOWER}/multimodel-backend:sha-${GITHUB_SHA::7}"
-          echo " - ghcr.io/${OWNER_LOWER}/multimodel-frontend:sha-${GITHUB_SHA::7}"
-          echo "Configure AWS_ROLE_TO_ASSUME or KUBE_CONFIG_DATA secret in GitHub Environment 'production' to enable automated rollout."
