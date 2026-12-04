@@ -131,52 +131,57 @@ resource "aws_iam_role" "ecs_task" {
 }
 
 # -----------------------------------------------------------------------------
-# Security Groups (Least-Privilege Ingress & Scoped Egress)
+# Security Groups (Least-Privilege Ingress & Scoped Egress, no cycle)
 # -----------------------------------------------------------------------------
 resource "aws_security_group" "alb" {
   #checkov:skip=CKV_AWS_260:Public ALB listener intentionally accepts HTTP when TLS termination is configured externally
   name        = "${local.name_prefix}-alb-sg"
   description = "Allow inbound web traffic to ALB and forward only to ECS tasks"
   vpc_id      = var.vpc_id
+}
 
-  ingress {
-    description = "HTTP inbound"
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  egress {
-    description     = "Forward traffic to ECS tasks on container port"
-    from_port       = var.container_port
-    to_port         = var.container_port
-    protocol        = "tcp"
-    security_groups = [aws_security_group.ecs_tasks.id]
-  }
+resource "aws_vpc_security_group_ingress_rule" "alb_http_in" {
+  #checkov:skip=CKV_AWS_260:Public ALB listener intentionally accepts HTTP when TLS termination is configured externally
+  security_group_id = aws_security_group.alb.id
+  description       = "HTTP inbound from internet"
+  from_port         = 80
+  to_port           = 80
+  ip_protocol       = "tcp"
+  cidr_ipv4         = "0.0.0.0/0"
 }
 
 resource "aws_security_group" "ecs_tasks" {
-  #checkov:skip=CKV_AWS_382:Outbound HTTPS required for Groq LLM API and ECR image pulls
   name        = "${local.name_prefix}-tasks-sg"
   description = "Allow inbound traffic only from ALB to FastAPI container"
   vpc_id      = var.vpc_id
+}
 
-  ingress {
-    description     = "App traffic from ALB"
-    from_port       = var.container_port
-    to_port         = var.container_port
-    protocol        = "tcp"
-    security_groups = [aws_security_group.alb.id]
-  }
+resource "aws_vpc_security_group_egress_rule" "alb_to_ecs" {
+  security_group_id            = aws_security_group.alb.id
+  description                  = "Forward traffic from ALB to ECS tasks"
+  from_port                    = var.container_port
+  to_port                      = var.container_port
+  ip_protocol                  = "tcp"
+  referenced_security_group_id = aws_security_group.ecs_tasks.id
+}
 
-  egress {
-    description = "Outbound HTTPS for Groq API, ECR, and HuggingFace downloads"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
+resource "aws_vpc_security_group_ingress_rule" "ecs_from_alb" {
+  security_group_id            = aws_security_group.ecs_tasks.id
+  description                  = "App traffic from ALB"
+  from_port                    = var.container_port
+  to_port                      = var.container_port
+  ip_protocol                  = "tcp"
+  referenced_security_group_id = aws_security_group.alb.id
+}
+
+resource "aws_vpc_security_group_egress_rule" "ecs_https_out" {
+  #checkov:skip=CKV_AWS_382:Outbound HTTPS required for Groq LLM API and ECR image pulls
+  security_group_id = aws_security_group.ecs_tasks.id
+  description       = "Outbound HTTPS for Groq API, ECR, and HuggingFace downloads"
+  from_port         = 443
+  to_port           = 443
+  ip_protocol       = "tcp"
+  cidr_ipv4         = "0.0.0.0/0"
 }
 
 # -----------------------------------------------------------------------------

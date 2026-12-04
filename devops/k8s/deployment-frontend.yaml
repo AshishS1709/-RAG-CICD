@@ -59,10 +59,14 @@ spec:
           volumeMounts:
             - name: nginx-cache
               mountPath: /var/cache/nginx
+            - name: nginx-logs
+              mountPath: /var/log/nginx
             - name: tmp-dir
               mountPath: /tmp
       volumes:
         - name: nginx-cache
+          emptyDir: {}
+        - name: nginx-logs
           emptyDir: {}
         - name: tmp-dir
           emptyDir: {}
